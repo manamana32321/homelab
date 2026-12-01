@@ -1,0 +1,46 @@
+# json-server-2 의 로컬 중계기로 경보를 보낸다. 중계기는 경보마다 Orca 자동화를 만들어
+# "클러스터 관리자" 봇이 읽기 전용으로 원인을 조사하게 한다.
+# 중계기 쪽 구현: manamana32321/nix-config (hosts/j2.nix, am-relay)
+#
+# discord CR 과 마찬가지로 오퍼레이터가 이 route 를 루트 routes 앞에 continue: true 로
+# 넣으므로 Discord 발송과 병행된다. Watchdog/InfoInhibitor 는 여기서 직접 제외한다.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: orca-relay
+  namespace: observability
+spec:
+  route:
+    receiver: orca-relay
+    matchers:
+      - name: alertname
+        matchType: "!="
+        value: Watchdog
+      - name: alertname
+        matchType: "!="
+        value: InfoInhibitor
+    # 중계기는 받은 그대로 조사 자동화를 만들기만 한다 (자체 필터·중복 제거 없음).
+    # 그래서 발송 횟수 조절은 전부 여기서 한다.
+    # - groupBy: 경보 이름 + namespace 하나가 조사 한 건
+    groupBy: [namespace, alertname]
+    # - groupWait: 첫 발송 전 1분 대기 — 같은 묶음에 동시에 뜨는 경보(여러 파드 등)를 한 번에
+    groupWait: 1m
+    # - groupInterval: 이미 보낸 묶음에 새 경보가 추가돼도 30분에 한 번만 다시 보냄
+    #   (중계기에 있던 30분 중복 제거를 대신함)
+    groupInterval: 30m
+    # - repeatInterval: 계속 울리는 묶음은 4시간마다 한 번만 재조사
+    repeatInterval: 4h
+  receivers:
+    - name: orca-relay
+      webhookConfigs:
+        # 중계기는 json-server-2 LAN IP 에만 바인드 (hostNetwork 아님, 노드 IP 직통)
+        - url: http://192.168.0.46:9095/alertmanager
+          # 해소 알림은 조사할 게 없으니 보내지 않는다 (중계기는 거르지 않으므로 여기서 막는다)
+          sendResolved: false
+          timeout: 10s
+          httpConfig:
+            authorization:
+              type: Bearer
+              credentials:
+                name: alertmanager-orca-relay
+                key: token
