@@ -19,17 +19,23 @@ spec:
       - name: alertname
         matchType: "!="
         value: InfoInhibitor
-    # 중계기가 groupKey 로 중복을 거르므로 경보 이름별로 묶어 조사 단위를 맞춘다.
+    # 중계기는 받은 그대로 조사 자동화를 만들기만 한다 (자체 필터·중복 제거 없음).
+    # 그래서 발송 횟수 조절은 전부 여기서 한다.
+    # - groupBy: 경보 이름 + namespace 하나가 조사 한 건
     groupBy: [namespace, alertname]
-    groupWait: 30s
-    groupInterval: 5m
-    repeatInterval: 12h
+    # - groupWait: 첫 발송 전 1분 대기 — 같은 묶음에 동시에 뜨는 경보(여러 파드 등)를 한 번에
+    groupWait: 1m
+    # - groupInterval: 이미 보낸 묶음에 새 경보가 추가돼도 30분에 한 번만 다시 보냄
+    #   (중계기에 있던 30분 중복 제거를 대신함)
+    groupInterval: 30m
+    # - repeatInterval: 계속 울리는 묶음은 4시간마다 한 번만 재조사
+    repeatInterval: 4h
   receivers:
     - name: orca-relay
       webhookConfigs:
         # 중계기는 json-server-2 LAN IP 에만 바인드 (hostNetwork 아님, 노드 IP 직통)
         - url: http://192.168.0.46:9095/alertmanager
-          # 해소 알림은 조사할 게 없으니 보내지 않는다 (중계기도 resolved 는 무시)
+          # 해소 알림은 조사할 게 없으니 보내지 않는다 (중계기는 거르지 않으므로 여기서 막는다)
           sendResolved: false
           timeout: 10s
           httpConfig:
