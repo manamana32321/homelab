@@ -217,7 +217,9 @@ Coral Dev Board, Mendel 5.2 (Debian 10), Wi-Fi `192.168.0.44`. Weston 5.0 위 Xw
 
 ### lifehub 키
 
-raspi-1 `/etc/lifehub-kiosk/env` · Coral `/etc/coral-kiosk/env` = `KIOSK_URL=https://life.json-server.win/kiosk?key=<KIOSK_KEY>`. 키는 git 에 없다.
+raspi-1 `/etc/lifehub-kiosk/env` · Coral `/etc/coral-kiosk/env` = `KIOSK_URL=https://life.json-server.win/kiosk?key=<KIOSK_KEY>&device=<호스트 이름>`. 키는 git 에 없다.
+
+`device` 는 lifehub 가 기기를 구분하는 이름 (`raspi-1` · `mocha-snail`) — lifehub 설정 화면 · Claude 에서 기기별로 손님 모드(시계 + 집 온습도만)를 켜고 끈다 ([lifehub#126](https://github.com/manamana32321/lifehub/issues/126)). 빼면 `kiosk` 라는 공용 이름으로 묶인다. 바꾼 env 는 키오스크 서비스를 재시작해야 적용 (Chrome 이 `?key=` 주소로 다시 열 때 쿠키가 갱신됨).
 
 | 값 | 위치 |
 | --- | --- |
