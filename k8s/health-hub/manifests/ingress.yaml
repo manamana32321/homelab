@@ -112,6 +112,14 @@ spec:
                 name: health-hub-dashboard
                 port:
                   number: 3000
+          # 키오스크 손님 모드 15초 확인 (lifehub#126). 키 검사는 앱 proxy 가 /kiosk 와 같게 함
+          - path: /kiosk/guest
+            pathType: Exact
+            backend:
+              service:
+                name: health-hub-dashboard
+                port:
+                  number: 3000
           - path: /_next/static
             pathType: Prefix
             backend:
