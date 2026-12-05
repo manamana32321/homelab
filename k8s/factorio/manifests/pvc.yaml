@@ -5,6 +5,12 @@ metadata:
   labels:
     app.kubernetes.io/name: factorio
     app.kubernetes.io/part-of: factorio
+    # Longhorn 이 이 PVC 의 라벨을 볼륨에 옮겨 적용한다 (source=enabled 가 스위치).
+    recurring-job.longhorn.io/source: enabled
+    # 일일 스냅샷 — k8s/storage/longhorn/manifests/recurring-job-factorio-snapshot.yaml
+    recurring-job.longhorn.io/factorio-snapshot-daily: enabled
+    # 작업을 직접 지정하면 default 그룹에서 빠진다 → 주간 trim 을 유지하려고 다시 넣는다.
+    recurring-job-group.longhorn.io/default: enabled
 spec:
   accessModes:
     - ReadWriteOnce
