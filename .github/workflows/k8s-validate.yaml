@@ -39,6 +39,9 @@ jobs:
           sudo mv /tmp/kubeconform /usr/local/bin/
           kubeconform -v
 
+      - name: Test Factorio initContainer script
+        run: sh k8s/factorio/tests/seed_test.sh
+
       - name: Render and validate Kustomize roots
         run: |
           set -uo pipefail

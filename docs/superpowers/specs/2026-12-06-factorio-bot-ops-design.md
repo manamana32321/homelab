@@ -31,12 +31,14 @@ Factorio 헤드리스 서버([#513](https://github.com/manamana32321/homelab/pul
 
 | 리소스 | 동작 | 쓰임 |
 |---|---|---|
-| `pods` | get, list, delete | 상태 확인, 다시 띄우기 |
+| `pods` | get, list, watch | 상태 확인, 내려갈 때까지 기다리기 |
 | `pods/log` | get | 로그 |
-| `pods/exec` | create | 콘솔 명령(`rcon`), 세이브 목록·표시 파일 쓰기 |
-| `deployments` | get, list | 상태 확인 |
-| `deployments/scale` | get, patch | 끄기/켜기 |
+| `pods/exec` | get, create | 콘솔 명령(`rcon`), 세이브 목록·표시 파일 쓰기 |
+| `deployments` | get, list, watch | 상태 확인 |
+| `deployments/scale` | get, update, patch | 끄기/켜기, 다시 띄우기 |
 | `events` | get, list | 안 뜰 때 원인 확인 |
+
+파드 삭제 권한은 주지 않는다 (2026-12-06 리뷰 반영): 파드를 직접 지우면 옛 서버가 저장을 끝내기 전에 새 파드가 떠서 세이브가 꼬인다. 다시 띄우기는 끄고 → 내려간 것을 확인하고 → 켠다.
 
 j2 에는 이 토큰으로 만든 kubeconfig 를 `~/.kube/config-factorio-bot` 에 둔다 (토큰은 클러스터가 만든 값이라 Git 에 없음 — 꺼내는 명령을 README 에 적는다).
 
@@ -58,7 +60,7 @@ j2 에는 이 토큰으로 만든 kubeconfig 를 `~/.kube/config-factorio-bot` �
 
 봇이 j2 의 homelab 체크아웃에서 워크트리를 따고 `k8s/factorio/**` 를 고쳐 PR 을 올린다. 모드·관리자 목록처럼 아직 없는 파일은 처음 요청받을 때 봇이 그 PR 에서 만든다 (미리 만들지 않음).
 
-**에이전트 판단:** `k8s/factorio/**` 만 건드린 PR 은 봇이 스스로 합친다. 그 밖을 건드리면 올리기만 하고 주인에게 알린다. 모바일에서 "모드 넣어줘" 한마디로 끝나게 하려는 것. 이 규칙은 봇 지침일 뿐 GitHub 가 막아 주지는 않는다 (위 "한계"와 같은 이유).
+**에이전트 판단:** `k8s/factorio/**` 만 건드린 PR 은 봇이 스스로 합친다. 그 밖을 건드리거나 자기 권한(`rbac.yaml`)·새 종류의 리소스를 건드리면 올리기만 하고 주인에게 알린다. 모바일에서 "모드 넣어줘" 한마디로 끝나게 하려는 것. 이 규칙은 봇 지침일 뿐 GitHub 가 막아 주지는 않는다 (위 "한계"와 같은 이유).
 
 모드를 받으려면 factorio.com 사용자명·토큰이 필요하다 (지금 `server-settings.json` 은 비어 있음). 처음 모드를 넣을 때 주인이 값을 주면 SealedSecret 으로 넣는다 — 그때 일.
 
@@ -66,7 +68,7 @@ j2 에는 이 토큰으로 만든 kubeconfig 를 `~/.kube/config-factorio-bot` �
 
 서버는 뜰 때 가장 최근에 바뀐 세이브를 읽는다. 꺼질 때 스스로 저장하므로 "원하는 세이브를 건드려 놓고 재시작"은 믿을 수 없다. 그래서 뜨기 직전에 도는 initContainer 가 표시 파일을 처리한다.
 
-- 봇: `/factorio/saves/.restore` 에 한 줄을 쓰고 파드를 지운다.
+- 봇: `/factorio/saves/.restore` 에 한 줄을 쓰고 서버를 껐다 켠다 (scale 0 → 내려감 확인 → 1).
 - initContainer: 파일이 있으면
   - 세이브 이름 → 그 파일을 `touch` (가장 최근이 됨) → 서버가 그걸 읽음
   - `NEW` → `saves/*.zip` 을 `saves-archive/<시각>/` 로 옮김 → 서버가 새 맵을 만듦
@@ -99,7 +101,7 @@ j2 에서 `KUBECONFIG=~/.kube/config-factorio-bot` 로:
 
 1. `rcon /players` 응답이 온다
 2. `scale --replicas=0` 후 3분 넘게 꺼진 채로 있다 (ArgoCD 가 안 되돌림), `--replicas=1` 로 다시 뜬다
-3. 옛 세이브 이름을 표시 파일에 쓰고 파드를 지우면 로그에 그 세이브를 읽었다고 나온다
-4. `NEW` 를 쓰고 파드를 지우면 새 맵이 생기고 옛 세이브는 `saves-archive/` 에 있다
+3. 옛 세이브 이름을 표시 파일에 쓰고 껐다 켜면 로그에 그 세이브를 읽었다고 나온다
+4. `NEW` 를 쓰고 껐다 켜면 새 맵이 생기고 옛 세이브는 `saves-archive/` 에 있다
 5. `kubectl -n argocd get app` 은 거부된다 (권한이 `factorio` 안으로 한정됨)
 6. 봇에게 모바일로 "팩토리오 서버 꺼줘 / 켜줘 / 접속자 알려줘" → 된다

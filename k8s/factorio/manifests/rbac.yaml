@@ -16,10 +16,10 @@ metadata:
     app.kubernetes.io/name: factorio
     app.kubernetes.io/part-of: factorio
 rules:
-  # 상태 확인, 다시 띄우기(파드 삭제)
+  # 상태 확인. 삭제는 없다 — 다시 띄우기는 scale 0 → 1 (README "다시 띄우기").
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["get", "list", "watch", "delete"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     resources: ["pods/log"]
     verbs: ["get"]
