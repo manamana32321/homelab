@@ -16,9 +16,17 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: factorio
+  # 끄기/켜기는 j2 봇이 kubectl scale 로 한다 (k8s/factorio/README.md "운영").
+  # replicas 는 설정이 아니라 상태로 보고, sync 가 되돌리지 않게 한다.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true
