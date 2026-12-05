@@ -7,8 +7,10 @@ resources:
   - service.yaml
 
 # server-settings.json 은 git 이 SSOT — initContainer 가 매 기동마다 PVC 로 덮어쓴다.
+# seed.sh 는 그 initContainer 가 돌리는 스크립트.
 # 해시 접미사를 켜 둬서 파일을 고치면 Deployment 가 자동으로 다시 뜬다.
 configMapGenerator:
   - name: factorio-server-settings
     files:
       - server-settings.json
+      - seed.sh
