@@ -1,0 +1,68 @@
+# j2 Orca 봇 전용 계정. 이 네임스페이스 안에서 서버를 다루는 데 필요한 동작만 준다.
+# 봇은 j2 에서 이 토큰으로 만든 kubeconfig(~/.kube/config-factorio-bot)만 쓴다 — README "운영".
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ai-agent
+  labels:
+    app.kubernetes.io/name: factorio
+    app.kubernetes.io/part-of: factorio
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ai-agent
+  labels:
+    app.kubernetes.io/name: factorio
+    app.kubernetes.io/part-of: factorio
+rules:
+  # 상태 확인, 다시 띄우기(파드 삭제)
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  # 콘솔 명령(rcon), 세이브 목록, 표시 파일 쓰기
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["get", "create"]
+  # 안 뜰 때 원인 확인
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  # 끄기/켜기 (kubectl scale). replicas 는 ArgoCD 가 되돌리지 않는다 — Application 의 ignoreDifferences.
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["get", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ai-agent
+  labels:
+    app.kubernetes.io/name: factorio
+    app.kubernetes.io/part-of: factorio
+subjects:
+  - kind: ServiceAccount
+    name: ai-agent
+    namespace: factorio
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ai-agent
+---
+# 만료 없는 토큰. 값은 클러스터가 채운다 (git 에 없음).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ai-agent-token
+  labels:
+    app.kubernetes.io/name: factorio
+    app.kubernetes.io/part-of: factorio
+  annotations:
+    kubernetes.io/service-account.name: ai-agent
+type: kubernetes.io/service-account-token
