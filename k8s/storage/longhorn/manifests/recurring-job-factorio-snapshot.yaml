@@ -1,0 +1,15 @@
+# Factorio 세이브 볼륨 일일 스냅샷 — 봇·사람 실수를 되돌리는 용도.
+# 같은 디스크 안의 스냅샷이라 디스크가 죽으면 같이 죽는다 (클러스터 밖 백업 아님).
+# 대상은 그룹이 아니라 PVC 라벨로 고른다 — k8s/factorio/manifests/pvc.yaml.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: factorio-snapshot-daily
+  namespace: longhorn-system
+spec:
+  name: factorio-snapshot-daily
+  task: snapshot
+  # 19:00 UTC = 04:00 KST
+  cron: "0 19 * * *"
+  retain: 7
+  concurrency: 1
