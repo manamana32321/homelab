@@ -8,6 +8,7 @@
 - 모든 K8s 리소스는 **ArgoCD로 관리** — 수동 `kubectl apply` 금지 (디버깅·긴급 시 제외)
 - **멀티환경 분리**: Kustomize `base/` + `overlays/[env]/`, ApplicationSet 사용
 - **main 커밋 금지** — worktree → feat 브랜치 → PR → 승인 후 머지
+  - 예외: j2 Factorio 봇은 `k8s/factorio/**` 만 건드린 PR 을 CI 통과 후 스스로 머지 ([factorio/README.md](factorio/README.md) "봇 규칙")
 - 긴급 핫픽스는 예외 (서비스 장애 시 main 직접 허용)
 
 ---

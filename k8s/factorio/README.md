@@ -23,24 +23,94 @@
 ## 설정 바꾸기
 
 - 서버 설정: [manifests/server-settings.json](manifests/server-settings.json) 수정 → PR. initContainer 가 기동할 때마다 PVC 로 덮어쓰고, ConfigMap 해시가 바뀌어 파드가 자동으로 다시 뜬다
-- 맵 생성 설정(`map-gen-settings.json`)은 첫 기동 때 이미지 예시 파일로 만들어진 뒤 PVC 에 남는다. 새 맵은 아래 "새 맵" 참고
+- 맵 생성 설정(`map-gen-settings.json`)은 첫 기동 때 이미지 예시 파일로 만들어진 뒤 PVC 에 남는다. 새 맵은 아래 "세이브 되돌리기 · 새 맵" 참고
 
 ## 운영
 
+사람도 j2 Orca 봇도 이 절을 그대로 따른다. 설계 배경: [docs/superpowers/specs/2026-12-06-factorio-bot-ops-design.md](../../docs/superpowers/specs/2026-12-06-factorio-bot-ops-design.md)
+
 ```bash
+# 봇 (j2) — factorio 네임스페이스 안에서만 되는 계정 ai-agent
+export KUBECONFIG=~/.kube/config-factorio-bot
+# 사람 — 아래 명령마다 -n factorio 를 붙인다
 export KUBECONFIG=~/.kube/config-json
-
-# 로그
-kubectl -n factorio logs deploy/factorio -f
-
-# 끄기/켜기 — git 의 replicas 를 바꿔 PR (selfHeal 이 kubectl scale 을 되돌림)
-
-# 세이브 내려받기
-kubectl -n factorio cp $(kubectl -n factorio get pod -l app.kubernetes.io/name=factorio -o name | cut -d/ -f2):/factorio/saves ./factorio-saves
 ```
 
-- **RCON**: 포트 27015 (ClusterIP `factorio-rcon`), 비밀번호는 이미지가 처음 만든 `/factorio/config/rconpw`
-- **관리자**: `server-adminlist.json` 없음 → 게임 안에서 `/c` 명령은 막혀 있다. 필요하면 factorio 사용자명을 넣은 adminlist 를 추가
-- **새 맵**: 파드 끄고 PVC 의 `saves/` 를 비우면 다음 기동 때 `_autosave1` 로 새로 만든다
+| 하려는 일 | 명령 |
+|---|---|
+| 접속자 보기 | `kubectl exec deploy/factorio -c factorio -- rcon /players` |
+| 콘솔 명령 | `kubectl exec deploy/factorio -c factorio -- rcon '<명령>'` — 예: `/server-save <이름>`, `/kick <사용자>`, `/c <Lua>` |
+| 로그 | `kubectl logs deploy/factorio -c factorio --tail=100` |
+| 끄기 | `kubectl scale deploy/factorio --replicas=0` |
+| 켜기 | `kubectl scale deploy/factorio --replicas=1 && kubectl rollout status deploy/factorio --timeout=6m` |
+| 다시 띄우기 | `kubectl delete pod -l app.kubernetes.io/name=factorio` |
+| 세이브 목록 (최신순) | `kubectl exec deploy/factorio -c factorio -- ls -lt /factorio/saves` |
+| 설정·모드·관리자·버전 바꾸기 | [manifests/](manifests/) 를 고쳐 PR — 아래 "설정 바꾸기 (PR)" |
+
+끄기/켜기는 git 이 아니라 클러스터 상태다. ArgoCD 는 `replicas` 를 되돌리지 않는다 ([Application](../argocd/applications/apps/factorio.yaml) `ignoreDifferences`). 꺼 둔 채로 설정 PR 이 머지돼도 계속 꺼져 있다.
+
+### 세이브 되돌리기 · 새 맵
+
+서버는 뜰 때 가장 최근에 바뀐 세이브를 읽고, 꺼질 때 스스로 저장한다. 그래서 세이브를 직접 건드리지 않고 **표시 파일**을 남긴 뒤 파드를 지운다. 뜨기 직전에 initContainer([seed.sh](manifests/seed.sh))가 표시를 처리하고 지운다. 서버가 꺼져 있으면 먼저 켠다.
+
+```bash
+# 되돌리기 — <이름> 은 세이브 목록의 파일 이름 (.zip 은 있어도 없어도 됨)
+kubectl exec deploy/factorio -c factorio -- sh -c 'echo <이름> > /factorio/saves/.restore'
+kubectl delete pod -l app.kubernetes.io/name=factorio
+kubectl rollout status deploy/factorio --timeout=6m
+kubectl logs deploy/factorio -c settings-seed          # "restore: <이름>.zip 을 최신으로 표시"
+kubectl logs deploy/factorio -c factorio | grep 'Loading map'
+
+# 새 맵 — 지금 세이브는 /factorio/saves-archive/<UTC 시각>/ 로 옮겨진다
+kubectl exec deploy/factorio -c factorio -- sh -c 'echo NEW > /factorio/saves/.restore'
+kubectl delete pod -l app.kubernetes.io/name=factorio
+```
+
+- 없는 이름을 쓰면 아무 일도 안 일어나고 평소대로 최신 세이브로 뜬다 (`settings-seed` 로그에 이유가 남는다)
+- 보관된 세이브를 다시 쓰려면 `saves-archive/<시각>/<이름>.zip` 을 `saves/` 로 복사한 뒤 되돌리기
+- 맵 생성 설정을 바꿔 새 맵을 만들려면 `/factorio/config/map-gen-settings.json` 을 먼저 고친다 (이 파일은 PVC 에만 있다)
+
+### 설정 바꾸기 (PR)
+
+워크트리 → `feat/` 브랜치 → `k8s/factorio/**` 수정 → PR. 머지되면 ArgoCD 가 반영하고, ConfigMap 이나 Deployment 가 바뀌면 파드가 한 번 다시 뜬다.
+
+- 모드 목록·관리자 목록처럼 아직 없는 파일은 처음 필요할 때 그 PR 에서 만든다 (`seed.sh` 에 복사 한 줄 추가)
+- 모드를 내려받으려면 factorio.com 사용자명·토큰이 필요하다 (지금 [server-settings.json](manifests/server-settings.json) 은 비어 있음). 주인에게 값을 받아 SealedSecret 으로 넣는다
+- `seed.sh` 를 고치면 `sh k8s/factorio/tests/seed_test.sh` 를 돌린다 (실제와 같은 셸: `SEED_SHELL="busybox sh"`)
+
+### 봇 규칙
+
+- kubectl 은 `~/.kube/config-factorio-bot` 로만 쓴다. 권한이 모자라면 다른 kubeconfig 로 우회하지 말고 주인에게 알린다
+- 끄기·다시 띄우기·되돌리기·새 맵 전에 `rcon /players` 를 본다. 접속자가 있으면 주인에게 먼저 묻는다
+- 세이브를 지우지 않는다. 옮기거나 복사만 한다
+- `k8s/factorio/**` 만 건드린 PR 은 CI 가 통과하면 스스로 squash 머지한다. 그 밖의 파일을 건드리면 PR 만 올리고 주인에게 알린다
+- 일을 시작하기 전에 `git -C ~/homelab-worktrees/main pull` 로 이 문서를 최신으로 맞춘다
+
+### 봇 계정 (`ai-agent`)
+
+[manifests/rbac.yaml](manifests/rbac.yaml) — `factorio` 네임스페이스 안에서 파드 보기·삭제, 로그, exec, `deployments/scale` 만 된다. 봇은 j2 에서 `json` 사용자로 돌고 그 사용자는 전체 관리자 kubeconfig 도 갖고 있으므로, 이 계정은 넘을 수 없는 벽이 아니라 실수 방지용이다.
+
+토큰은 클러스터가 만든 값이라 git 에 없다. j2 의 kubeconfig 를 다시 만들 때 (j2 에서, 관리자 kubeconfig 로):
+
+```bash
+set -eu; umask 077; export KUBECONFIG=$HOME/.kube/config-json
+SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+CA=$(mktemp); kubectl -n factorio get secret ai-agent-token -o jsonpath='{.data.ca\.crt}' | base64 -d > "$CA"
+TOKEN=$(kubectl -n factorio get secret ai-agent-token -o jsonpath='{.data.token}' | base64 -d)
+K=$HOME/.kube/config-factorio-bot
+kubectl --kubeconfig "$K" config set-cluster json --server="$SERVER" --certificate-authority="$CA" --embed-certs=true
+kubectl --kubeconfig "$K" config set-credentials ai-agent --token="$TOKEN"
+kubectl --kubeconfig "$K" config set-context factorio --cluster=json --user=ai-agent --namespace=factorio
+kubectl --kubeconfig "$K" config use-context factorio
+rm -f "$CA"
+```
+
+토큰을 버리려면 Secret `ai-agent-token` 을 지운다 (ArgoCD 가 새 토큰으로 다시 만든다) → 위 명령을 다시 돌린다.
+
+### 그 밖
+
+- **RCON**: 포트 27015 (ClusterIP `factorio-rcon`, 클러스터 밖으로 열지 않는다). 비밀번호는 이미지가 처음 만든 `/factorio/config/rconpw` — 이미지 안의 `rcon` 명령이 알아서 읽는다
+- **관리자**: `server-adminlist.json` 없음 → 게임 안에서 `/c` 명령은 막혀 있다 (RCON 으로는 된다). 필요하면 factorio 사용자명을 넣은 adminlist 를 PR 로 추가
+- **세이브 내려받기** (사람): `kubectl cp <파드>:/factorio/saves ./factorio-saves`
 - **모니터링**: blackbox `tcp_connect` 로 RCON 포트를 본다 ([alloy-gateway values](../observability/alloy-gateway/values.yaml)). 서버를 일부러 끄면 `EndpointDown` 경보가 뜬다
-- **백업**: 없음. 세이브는 Retain PVC 에만 있다
+- **스냅샷**: Longhorn 이 매일 04:00 KST 에 세이브 볼륨을 찍고 7개를 둔다 ([RecurringJob](../storage/longhorn/manifests/recurring-job-factorio-snapshot.yaml)). 되돌리기는 서버를 끄고 Longhorn UI → 볼륨 → 스냅샷 revert. 같은 디스크 안이라 디스크 고장은 못 막는다 — 클러스터 밖 백업은 없다
