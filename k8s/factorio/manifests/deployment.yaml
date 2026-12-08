@@ -6,7 +6,8 @@ metadata:
     app.kubernetes.io/name: factorio
     app.kubernetes.io/part-of: factorio
 spec:
-  replicas: 1
+  # 꺼 둠 (세이브는 PVC 에 그대로). 다시 켤 때: 1 로 바꾸고 alloy-gateway values 의 factorio 프로브 주석도 푼다.
+  replicas: 0
   # RWO PVC → 동시에 두 파드가 세이브를 잡으면 안 된다.
   strategy:
     type: Recreate
