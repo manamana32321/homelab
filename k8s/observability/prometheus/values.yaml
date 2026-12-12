@@ -13,6 +13,11 @@ kubeEtcd:
 nodeExporter:
   enabled: false
 
+defaultRules:
+  disabled:
+    # 제어 노드가 json-server-1 하나뿐이라 가장 큰 노드가 죽으면 어차피 클러스터가 멈춤 → "노드 하나 잃어도 CPU 예약이 들어가나" 검사가 무의미. 백업 Job 같은 일시 예약으로 반복 발화
+    KubeCPUOvercommit: true
+
 grafana:
   enabled: false
 
