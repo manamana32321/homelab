@@ -5,13 +5,36 @@
 # 콘솔에서 직접 수정하면 다음 apply 에서 되돌아간다 (의도된 동작).
 locals {
   policy = {
-    # tailnet 기본 정책 그대로. 홈랩 접근을 붙이는 것이 목적이므로
-    # 기존 접근 범위는 건드리지 않는다.
+    # 다른 사람을 tailnet 에 초대하므로 "누구나 → 전부" 는 쓰지 않는다.
+    # owner 와 태그 기기(operator·subnet router)는 예전 그대로 전부 허용하고,
+    # 초대한 사람은 그룹별로 필요한 곳만 연다.
+    groups = {
+      # AMANG 개발자. k8s API server proxy 로만 들어오고 홈랩 LAN 은 못 본다.
+      # 권한은 k8s RBAC 의 Group "amang-dev" 바인딩이 정한다 (skku-amang/main infra/).
+      "group:amang-dev" = ["nhjbest22@github"]
+    }
+
     grants = [
       {
-        src = ["*"]
+        src = ["autogroup:owner", "autogroup:tagged"]
         dst = ["*"]
         ip  = ["*"]
+      },
+      {
+        src = ["group:amang-dev"]
+        dst = ["tag:k8s-operator"]
+        ip  = ["tcp:443"]
+      },
+      {
+        # proxy 가 이 그룹으로 impersonate 한다. owner 도 넣어 개발자에게
+        # 보이는 권한을 직접 확인할 수 있게 한다 (owner 의 관리자 접근은 subnet router 경유).
+        src = ["group:amang-dev", "autogroup:owner"]
+        dst = ["tag:k8s-operator"]
+        app = {
+          "tailscale.com/cap/kubernetes" = [
+            { impersonate = { groups = ["amang-dev"] } },
+          ]
+        }
       },
     ]
 
@@ -47,7 +70,6 @@ locals {
 resource "tailscale_acl" "homelab" {
   acl = jsonencode(local.policy)
 
-  # 위 local.policy 는 현재 tailnet 정책(기본 grants + ssh)을 그대로 재현한 뒤
-  # tagOwners 와 autoApprovers 만 더한 것이다. 덮어써도 잃는 설정이 없다.
+  # local.policy 가 정책 전체다. 콘솔에서 바꾼 내용은 apply 때 덮어쓴다.
   overwrite_existing_content = true
 }

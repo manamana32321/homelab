@@ -9,7 +9,7 @@ spec:
   project: default
   sources:
     # Source 1: Tailscale Kubernetes Operator Helm chart
-    # 차트 기본값이 이미 필요한 설정 그대로라서 values 파일을 두지 않는다.
+    # 차트 기본값을 그대로 쓰는 값:
     #   operatorConfig.defaultTags = tag:k8s-operator
     #   proxyConfig.defaultTags    = tag:k8s
     #   installCRDs                = true
@@ -20,6 +20,12 @@ spec:
       targetRevision: 1.104.2
       helm:
         releaseName: tailscale-operator
+        valuesObject:
+          # operator 안에서 k8s API server proxy 를 auth 모드로 띄운다.
+          # tailnet 신원으로 impersonate 하고, 권한은 k8s RBAC 이 정한다.
+          # "noauth" 로 바꾸면 신원 없이 operator 권한으로 통과하니 쓰지 않는다.
+          apiServerProxyConfig:
+            mode: "true"
     # Source 2: SealedSecret(operator-oauth) + Connector(subnet router)
     - repoURL: https://github.com/manamana32321/homelab
       targetRevision: main
