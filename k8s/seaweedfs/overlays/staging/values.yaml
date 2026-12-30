@@ -1,0 +1,3 @@
+allInOne:
+  extraArgs:
+    - -s3.allowedOrigins=https://amang.staging.json-server.win
