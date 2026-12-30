@@ -23,23 +23,35 @@
 
 | 방법 | 장점 | 단점 |
 |---|---|---|
-| **Kustomize 직접 작성 (선택)** | 파드 1개라 매니페스트가 짧음, 지금 `minio-tenants` 구조와 같음 | 업그레이드 때 실행 옵션 변경을 직접 확인 |
-| 공식 Helm 차트 `allInOne` | 템플릿을 upstream이 관리 | 설정 항목이 많음, 차트 기본값을 따라가며 확인해야 함 |
+| Kustomize 직접 작성 | 파드 1개라 매니페스트가 짧음 | 업그레이드 때 실행 옵션 변경을 직접 확인 |
+| **공식 Helm 차트 `allInOne` (선택)** | 템플릿을 upstream이 관리, 버전만 올려 업그레이드 | 기본값을 여러 개 덮어써야 함 |
 | seaweedfs-operator | 클러스터 정의를 CR 하나로 관리 | 파드 3개에 컨트롤러·CRD 추가, 아직 0.2.x |
 
 ## 구성
 
-`k8s/seaweedfs/{base,overlays/{production,staging,essentia}}`. Helm·operator 없이 Kustomize.
+차트 `seaweedfs/seaweedfs` 4.59.0. ApplicationSet multi-source: 차트 + `k8s/seaweedfs/values.yaml` + `k8s/seaweedfs/overlays/{production,staging,essentia}`(ingress, S3 설정 Secret, 백업).
 
-- StatefulSet 1개: `weed server -filer -s3`, 이미지 `chrislusf/seaweedfs:4.59` 고정
-- PVC 5Gi `longhorn-ssd`, `nodeSelector: kubernetes.io/arch=amd64`
-- Service `seaweedfs:8333` (S3만)
-- **NetworkPolicy: 8333만 허용.** master·filer·volume·gRPC 포트는 인증이 없음
-- 키: S3 설정 파일이 `${VAR}`로 기존 시크릿을 참조. 다시 seal하지 않음
+values에서 정할 것:
+
+| 항목 | 값 | 이유 |
+|---|---|---|
+| `allInOne.enabled`, `allInOne.s3.enabled` + `enableAuth` | true | 파드 1개 |
+| `master`·`volume`·`filer`·`s3`의 `enabled` | false | 분리 배포 안 함 |
+| `allInOne.data` | PVC 5Gi `longhorn-ssd` | |
+| `allInOne.nodeSelector` | amd64 | |
+| `allInOne.resources` | 지금 MinIO 수준에서 시작 | 차트 기본 요청이 메모리 1Gi |
+| `global.seaweedfs.createClusterRole` | false | 안 쓰는 파드 권한. 3번 설치하면 이름도 겹침 |
+| `networkPolicy.enabled` + `extraIngress` | true, traefik·백업 Job에 8333만 | 기본 정책은 같은 release 파드만 허용 |
+
+- 키: `allInOne.s3.existingConfigSecret`의 설정 JSON이 `${VAR}`를 쓰고, `allInOne.extraEnvironmentVars`(`{secretKeyRef: …}`)가 기존 시크릿에서 값을 넣음. JSON에는 비밀이 없어 평문으로 Git에 둠. 다시 seal하지 않음
   - amang: `minio-s3-credentials` (`S3_ACCESS_KEY`, `S3_SECRET_KEY`)
   - essentia: `essentia-api-secrets` (`MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`)
+- 차트가 SFTP를 꺼도 `seaweedfs-sftp-secret`을 렌더마다 새 랜덤값으로 만듦 → ArgoCD `ignoreDifferences` + `RespectIgnoreDifferences=true`
+- Service: `seaweedfs-all-in-one:8333`
 - CORS: `-s3.allowedOrigins`를 각 환경의 웹 주소로 제한
 - 관리 콘솔 ingress는 만들지 않음
+
+로컬 컨테이너(4.59)에서 확인: `${VAR}` 키 로딩, 버킷 정책 공개 읽기, 로그인 없는 쓰기·목록 거부.
 
 ## 이전 순서
 
@@ -52,7 +64,7 @@
 | 4 | prod·essentia 전환: ingress, 백업 CronJob 주소, essentia ConfigMap | 업로드·재생, 백업 1회 성공 |
 | 5 | Tenant, `minio-operator`, zombie-reaper, CRD 제거 | ArgoCD Healthy |
 
-검증 (PR 2): 버킷 정책 적용, 로그인 없는 path-style 읽기, 로그인 없는 쓰기·목록 거부, presigned PUT(길이 서명 포함), 브라우저 CORS, 멀티파트 업로드, `${VAR}` 키 로딩.
+검증 (PR 2): 버킷 정책 적용, 로그인 없는 path-style 읽기, 로그인 없는 쓰기·목록 거부, presigned PUT(길이 서명 포함), 브라우저 CORS, 멀티파트 업로드, NetworkPolicy(S3 외 포트 차단).
 
 ## 주의
 
