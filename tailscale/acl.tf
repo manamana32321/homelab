@@ -1,17 +1,33 @@
-# Tailscale 정책 파일(ACL) 을 Terraform 이 소유한다.
-#
-# tailscale_acl 리소스는 ACL 섹션만이 아니라 policy file 전체를 덮어쓴다.
-# tagOwners / autoApprovers 전용 속성이 없어서 정책 전체를 여기에 선언한다.
-# 콘솔에서 직접 수정하면 다음 apply 에서 되돌아간다 (의도된 동작).
 locals {
   policy = {
-    # tailnet 기본 정책 그대로. 홈랩 접근을 붙이는 것이 목적이므로
-    # 기존 접근 범위는 건드리지 않는다.
+    groups = {
+      # AMANG 개발자. k8s API server proxy 로만 들어오고 홈랩 LAN 은 못 본다.
+      # 권한은 k8s RBAC 의 Group "amang-dev" 바인딩이 정한다 (skku-amang/main infra/).
+      "group:amang-dev" = ["nhjbest22@github"]
+    }
+
     grants = [
       {
-        src = ["*"]
+        # 소유자는 뭐든지 가능
+        src = ["autogroup:owner", "autogroup:tagged"]
         dst = ["*"]
         ip  = ["*"]
+      },
+      {
+        src = ["group:amang-dev"]
+        dst = ["tag:k8s-operator"]
+        ip  = ["tcp:443"]
+      },
+      {
+        # proxy 가 이 그룹으로 impersonate 한다.
+        # owner 는 개발자 권한을 직접 확인하는 테스트용 — proxy 확인 끝나면 뺀다.
+        src = ["group:amang-dev", "autogroup:owner"]
+        dst = ["tag:k8s-operator"]
+        app = {
+          "tailscale.com/cap/kubernetes" = [
+            { impersonate = { groups = ["amang-dev"] } },
+          ]
+        }
       },
     ]
 
@@ -47,7 +63,5 @@ locals {
 resource "tailscale_acl" "homelab" {
   acl = jsonencode(local.policy)
 
-  # 위 local.policy 는 현재 tailnet 정책(기본 grants + ssh)을 그대로 재현한 뒤
-  # tagOwners 와 autoApprovers 만 더한 것이다. 덮어써도 잃는 설정이 없다.
   overwrite_existing_content = true
 }

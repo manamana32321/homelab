@@ -64,8 +64,8 @@ terraform apply
 ```
 
 `tailscale_acl` 은 policy file 전체를 소유한다. [`acl.tf`](../../tailscale/acl.tf) 의
-`local.policy` 는 tailnet 기본 정책(`grants` 전체 허용 + `ssh` check)을 그대로 재현한 뒤
-`tagOwners` 와 `autoApprovers` 만 더한 것이라, 덮어써도 잃는 설정이 없다.
+`local.policy` 는 owner·태그 기기 전체 허용, 초대한 사람용 그룹별 grant, `ssh` check,
+`tagOwners`, `autoApprovers` 로 이뤄진 정책 전체다.
 정책을 콘솔에서 바꾸고 싶으면 여기를 고쳐야 한다 — 콘솔 수정은 다음 apply 에서 되돌아간다.
 
 ### 5. Operator 자격증명 봉인
@@ -100,6 +100,43 @@ Windows/macOS 는 트레이 메뉴의 "Use Tailscale subnets" 를 켠다.
 tailscale status | grep homelab-subnet-router
 kubectl --context json get nodes
 ```
+
+## k8s API server proxy (다른 사람에게 kubectl 열어 주기)
+
+초대한 사람은 홈랩 LAN 을 못 보고, operator 안에서 도는 API server proxy 로만
+kubectl 을 쓴다. 인증서를 나눠 주지 않는다 — tailnet 로그인이 곧 k8s 신원이다.
+
+```
+노트북 ─tailnet─▶ tailscale-operator (tag:k8s-operator, tcp:443)
+                   │ Impersonate-User:  <tailnet 로그인>   (예: nhjbest22@github)
+                   │ Impersonate-Group: <grant 의 groups> (예: amang-dev)
+                   ▼
+              kube-apiserver ─ 그 User/Group 의 RBAC 만 본다
+```
+
+| 정하는 것 | 위치 |
+|---|---|
+| 누가 들어오나, 어느 k8s 그룹으로 처리되나 | [`tailscale/acl.tf`](../../tailscale/acl.tf) 의 `groups`·`grants` |
+| 그 그룹이 무엇을 할 수 있나 | 각 레포의 RoleBinding (`amang-dev` → [skku-amang/main](https://github.com/skku-amang/main) `infra/`) |
+| proxy 켜기 | [`argocd/applications/infra/tailscale.yaml`](../argocd/applications/infra/tailscale.yaml) `apiServerProxyConfig.mode: "true"` (auth 모드) |
+
+- `noauth` 모드는 신원 없이 operator 권한으로 통과시키므로 쓰지 않는다.
+- operator 의 `impersonate` 권한은 차트 기본값이라 모든 user·group 이 대상이다.
+  grant 의 `groups` 에 `system:masters` 같은 관리자 그룹을 넣지 않는다.
+- in-process 모드라 operator 파드와 수명을 같이 한다 (1 replica). 처음 요청 때 TLS 인증서를
+  발급하느라 한 번 느릴 수 있다.
+
+### 사람 추가
+
+1. Tailscale 콘솔 Users 에서 초대 링크 발급 → 전달 (GitHub 계정은 메일 초대가 안 된다)
+2. `acl.tf` 의 그룹에 로그인 이름 추가 (GitHub 로그인은 `<아이디>@github`) → `terraform apply`
+3. 받는 사람: Tailscale 로그인 후
+   ```bash
+   tailscale configure kubeconfig tailscale-operator
+   kubectl auth whoami
+   ```
+
+빼는 것은 역순: 그룹에서 지우고 apply, 콘솔에서 사용자 제거.
 
 ## 되돌리기
 
