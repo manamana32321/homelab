@@ -105,6 +105,9 @@ spec:
               value: http://prometheus-kube-prometheus-prometheus.observability.svc:9090
             - name: PRESENCE_PHONE_MAC
               value: "BE:4F:43:38:44:31"
+            # 키오스크 바깥 날씨 위치 = lifehub places 의 이 이름 좌표 (지금 사는 집). 이사하면 바꿈
+            - name: WEATHER_PLACE
+              value: 라움
           resources:
             requests:
               cpu: 100m
