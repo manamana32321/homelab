@@ -19,6 +19,14 @@
 
 제품은 SeaweedFS. Garage는 `PutBucketPolicy`와 path-style 공개 읽기가 없고, Silo는 죽은 operator가 남음.
 
+## 배포 방법 선택
+
+| 방법 | 장점 | 단점 |
+|---|---|---|
+| **Kustomize 직접 작성 (선택)** | 파드 1개라 매니페스트가 짧음, 지금 `minio-tenants` 구조와 같음 | 업그레이드 때 실행 옵션 변경을 직접 확인 |
+| 공식 Helm 차트 `allInOne` | 템플릿을 upstream이 관리 | 설정 항목이 많음, 차트 기본값을 따라가며 확인해야 함 |
+| seaweedfs-operator | 클러스터 정의를 CR 하나로 관리 | 파드 3개에 컨트롤러·CRD 추가, 아직 0.2.x |
+
 ## 구성
 
 `k8s/seaweedfs/{base,overlays/{production,staging,essentia}}`. Helm·operator 없이 Kustomize.
