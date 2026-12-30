@@ -6,4 +6,3 @@ resources:
   - sealed-secret.yaml
   - sealed-secret-s3-credentials.yaml
   - ingress.yaml
-  - ingress-console.yaml

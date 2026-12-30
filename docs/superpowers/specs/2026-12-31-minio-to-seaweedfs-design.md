@@ -29,7 +29,7 @@
 
 ## 구성
 
-차트 `seaweedfs/seaweedfs` 4.59.0. ApplicationSet multi-source: 차트 + `k8s/seaweedfs/values.yaml` + `k8s/seaweedfs/overlays/{production,staging,essentia}`(ingress, S3 설정 Secret, 백업).
+차트 `seaweedfs/seaweedfs` 4.59.0. ApplicationSet multi-source: 차트 + `k8s/seaweedfs/values.yaml` + `k8s/seaweedfs/overlays/{production,staging}`(S3 설정 Secret, 복사 Job).
 
 values에서 정할 것:
 
@@ -45,7 +45,6 @@ values에서 정할 것:
 
 - 키: `allInOne.s3.existingConfigSecret`의 설정 JSON이 `${VAR}`를 쓰고, `allInOne.extraEnvironmentVars`(`{secretKeyRef: …}`)가 기존 시크릿에서 값을 넣음. JSON에는 비밀이 없어 평문으로 Git에 둠. 다시 seal하지 않음
   - amang: `minio-s3-credentials` (`S3_ACCESS_KEY`, `S3_SECRET_KEY`)
-  - essentia: `essentia-api-secrets` (`MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`)
 - 차트가 SFTP를 꺼도 `seaweedfs-sftp-secret`을 렌더마다 새 랜덤값으로 만듦 → ArgoCD `ignoreDifferences` + `RespectIgnoreDifferences=true`
 - Service: `seaweedfs-all-in-one:8333`
 - CORS: `-s3.allowedOrigins`를 각 환경의 웹 주소로 제한
@@ -57,11 +56,11 @@ values에서 정할 것:
 
 | PR | 내용 | 통과 조건 |
 |---|---|---|
-| 1 | 콘솔 ingress 3개 삭제 (노출 먼저 줄임) | 콘솔 주소 404 |
+| 1 | amang 콘솔 ingress 2개 삭제 (노출 먼저 줄임) | 콘솔 주소 404 |
 | 2 | SeaweedFS를 MinIO 옆에 배포 (ingress 변경 없음) | staging에서 아래 검증 전부 통과 |
-| - | `rclone copy` MinIO → SeaweedFS | `rclone check` 차이 0 |
+| - | PR 2의 PostSync Job이 버킷 정책 적용 후 `rclone copy` MinIO → SeaweedFS | Job의 `rclone check` 차이 0 |
 | 3 | staging 전환: ingress backend 교체 | staging 웹 업로드·재생 |
-| 4 | prod·essentia 전환: ingress, 백업 CronJob 주소, essentia ConfigMap | 업로드·재생, 백업 1회 성공 |
+| 4 | prod 전환: ingress, 백업 CronJob 주소 | 업로드·재생, 백업 1회 성공 |
 | 5 | Tenant, `minio-operator`, zombie-reaper, CRD 제거 | ArgoCD Healthy |
 
 검증 (PR 2): 버킷 정책 적용, 로그인 없는 path-style 읽기, 로그인 없는 쓰기·목록 거부, presigned PUT(길이 서명 포함), 브라우저 CORS, 멀티파트 업로드, NetworkPolicy(S3 외 포트 차단).
@@ -72,4 +71,4 @@ values에서 정할 것:
 - 전환 직후 `rclone copy`를 한 번 더 실행해 그 사이 업로드분을 옮김
 - 되돌리기: 전환 PR revert. 전환 뒤 올라온 파일은 MinIO로 역복사
 - 옛 PVC는 `Retain`이라 남음. 2주 뒤 문제 없으면 삭제
-- essentia는 현재 오브젝트 0개. 앱이 쓰므로 유지
+- essentia는 쓰지 않음(오브젝트 0개). 이전하지 않고 별도 PR로 MinIO를 지우고 `essentia-api`를 replicas 0 (API가 시작할 때 버킷을 요구함)
