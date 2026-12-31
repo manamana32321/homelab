@@ -18,6 +18,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: minio-hl
+                name: seaweedfs-all-in-one
                 port:
-                  number: 9000
+                  number: 8333

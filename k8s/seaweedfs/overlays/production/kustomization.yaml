@@ -3,3 +3,4 @@ kind: Kustomization
 namespace: amang-api-production
 resources:
   - ../../base
+  - copy-job.yaml
