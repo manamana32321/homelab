@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: amang-seaweedfs
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - env: production
+          - env: staging
+  template:
+    metadata:
+      name: amang-seaweedfs-{{env}}
+      namespace: argocd
+    spec:
+      project: default
+      destination:
+        namespace: amang-api-{{env}}
+        server: https://kubernetes.default.svc
+      sources:
+        - repoURL: https://seaweedfs.github.io/seaweedfs/helm
+          chart: seaweedfs
+          targetRevision: 4.59.0
+          helm:
+            releaseName: seaweedfs
+            valueFiles:
+              - $homelab/k8s/seaweedfs/values.yaml
+              - $homelab/k8s/seaweedfs/overlays/{{env}}/values.yaml
+        - repoURL: https://github.com/manamana32321/homelab
+          targetRevision: main
+          ref: homelab
+        - repoURL: https://github.com/manamana32321/homelab
+          targetRevision: main
+          path: k8s/seaweedfs/overlays/{{env}}
+      # 차트가 SFTP 를 꺼 둬도 랜덤 비밀번호 Secret 을 렌더마다 새로 만든다
+      ignoreDifferences:
+        - kind: Secret
+          name: seaweedfs-sftp-secret
+          jsonPointers:
+            - /data
+            - /stringData
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - RespectIgnoreDifferences=true

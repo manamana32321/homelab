@@ -1,0 +1,66 @@
+# seaweedfs/seaweedfs 차트. 파드 1개(allInOne)만 띄운다.
+global:
+  seaweedfs:
+    createClusterRole: false
+master:
+  enabled: false
+  volumeSizeLimitMB: 100
+volume:
+  enabled: false
+filer:
+  enabled: false
+allInOne:
+  enabled: true
+  s3:
+    enabled: true
+    enableAuth: true
+    existingConfigSecret: seaweedfs-s3-config
+  data:
+    type: persistentVolumeClaim
+    size: 5Gi
+    storageClass: longhorn-ssd
+  extraEnvironmentVars:
+    S3_ACCESS_KEY:
+      secretKeyRef:
+        name: minio-s3-credentials
+        key: S3_ACCESS_KEY
+    S3_SECRET_KEY:
+      secretKeyRef:
+        name: minio-s3-credentials
+        key: S3_SECRET_KEY
+  nodeSelector: |
+    kubernetes.io/arch: amd64
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  podSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    fsGroup: 1000
+  containerSecurityContext:
+    enabled: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+# S3(8333) 외 포트(master·filer·volume·gRPC)는 인증이 없다
+networkPolicy:
+  enabled: true
+  extraIngress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8333

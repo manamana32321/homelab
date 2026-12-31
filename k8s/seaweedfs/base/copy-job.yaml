@@ -1,0 +1,100 @@
+# MinIO → SeaweedFS 복사. 버킷 정책은 amang API 가 시작할 때만 넣으므로 여기서 먼저 넣는다.
+# 여러 번 돌아도 안전(copy 는 지우지 않음). MinIO 제거 PR 에서 함께 삭제한다.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-to-seaweedfs
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  # 끝난 Job 은 7일 뒤 삭제 (로그 확인용 유예)
+  ttlSecondsAfterFinished: 604800
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: bucket
+          image: amazon/aws-cli:2.31.0
+          command:
+            - sh
+            - -c
+          args:
+            - |
+              set -e
+              s3() { aws --endpoint-url http://seaweedfs-all-in-one:8333 s3api "$@"; }
+              s3 head-bucket --bucket amang || s3 create-bucket --bucket amang
+              s3 put-bucket-policy --bucket amang --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::amang/*"]}]}'
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_ACCESS_KEY
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_SECRET_KEY
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      containers:
+        - name: copy
+          image: rclone/rclone:1.75.0
+          command:
+            - sh
+            - -c
+          args:
+            - |
+              set -e
+              rclone copy minio:amang weed:amang --metadata
+              rclone check minio:amang weed:amang --one-way
+          env:
+            - name: RCLONE_CONFIG_MINIO_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_MINIO_PROVIDER
+              value: Minio
+            # tenant Service(:80). 네임스페이스는 Job 과 같다
+            - name: RCLONE_CONFIG_MINIO_ENDPOINT
+              value: "http://minio"
+            - name: RCLONE_CONFIG_WEED_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_WEED_PROVIDER
+              value: SeaweedFS
+            - name: RCLONE_CONFIG_WEED_ENDPOINT
+              value: "http://seaweedfs-all-in-one:8333"
+            - name: RCLONE_CONFIG_MINIO_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_ACCESS_KEY
+            - name: RCLONE_CONFIG_MINIO_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_SECRET_KEY
+            - name: RCLONE_CONFIG_WEED_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_ACCESS_KEY
+            - name: RCLONE_CONFIG_WEED_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_SECRET_KEY
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
