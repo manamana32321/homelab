@@ -1,0 +1,4 @@
+# 인라인 map 만 막는다. 빈 `{}` 와 리스트는 허용 (짧은 리스트 규칙은 AGENTS.md)
+rules:
+  braces:
+    forbid: non-empty
