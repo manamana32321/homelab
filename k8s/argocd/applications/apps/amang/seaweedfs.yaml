@@ -37,7 +37,9 @@ spec:
       ignoreDifferences:
         - kind: Secret
           name: seaweedfs-sftp-secret
-          jsonPointers: [/data, /stringData]
+          jsonPointers:
+            - /data
+            - /stringData
       syncPolicy:
         automated:
           prune: true

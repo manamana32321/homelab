@@ -15,7 +15,9 @@ spec:
       initContainers:
         - name: bucket
           image: amazon/aws-cli:2.31.0
-          command: [sh, -c]
+          command:
+            - sh
+            - -c
           args:
             - |
               set -e
@@ -24,38 +26,73 @@ spec:
               s3 put-bucket-policy --bucket amang --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::amang/*"]}]}'
           env:
             - name: AWS_ACCESS_KEY_ID
-              valueFrom: {secretKeyRef: {name: minio-s3-credentials, key: S3_ACCESS_KEY}}
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_ACCESS_KEY
             - name: AWS_SECRET_ACCESS_KEY
-              valueFrom: {secretKeyRef: {name: minio-s3-credentials, key: S3_SECRET_KEY}}
-            - {name: AWS_DEFAULT_REGION, value: us-east-1}
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_SECRET_KEY
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
           resources:
-            requests: {cpu: 50m, memory: 128Mi}
-            limits: {cpu: 500m, memory: 256Mi}
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
       containers:
         - name: copy
           image: rclone/rclone:1.75.0
-          command: [sh, -c]
+          command:
+            - sh
+            - -c
           args:
             - |
               set -e
               rclone copy minio:amang weed:amang --metadata
               rclone check minio:amang weed:amang --one-way
           env:
-            - {name: RCLONE_CONFIG_MINIO_TYPE, value: s3}
-            - {name: RCLONE_CONFIG_MINIO_PROVIDER, value: Minio}
+            - name: RCLONE_CONFIG_MINIO_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_MINIO_PROVIDER
+              value: Minio
             # tenant Service(:80). 네임스페이스는 Job 과 같다
-            - {name: RCLONE_CONFIG_MINIO_ENDPOINT, value: "http://minio"}
-            - {name: RCLONE_CONFIG_WEED_TYPE, value: s3}
-            - {name: RCLONE_CONFIG_WEED_PROVIDER, value: SeaweedFS}
-            - {name: RCLONE_CONFIG_WEED_ENDPOINT, value: "http://seaweedfs-all-in-one:8333"}
+            - name: RCLONE_CONFIG_MINIO_ENDPOINT
+              value: "http://minio"
+            - name: RCLONE_CONFIG_WEED_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_WEED_PROVIDER
+              value: SeaweedFS
+            - name: RCLONE_CONFIG_WEED_ENDPOINT
+              value: "http://seaweedfs-all-in-one:8333"
             - name: RCLONE_CONFIG_MINIO_ACCESS_KEY_ID
-              valueFrom: {secretKeyRef: {name: minio-s3-credentials, key: S3_ACCESS_KEY}}
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_ACCESS_KEY
             - name: RCLONE_CONFIG_MINIO_SECRET_ACCESS_KEY
-              valueFrom: {secretKeyRef: {name: minio-s3-credentials, key: S3_SECRET_KEY}}
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_SECRET_KEY
             - name: RCLONE_CONFIG_WEED_ACCESS_KEY_ID
-              valueFrom: {secretKeyRef: {name: minio-s3-credentials, key: S3_ACCESS_KEY}}
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_ACCESS_KEY
             - name: RCLONE_CONFIG_WEED_SECRET_ACCESS_KEY
-              valueFrom: {secretKeyRef: {name: minio-s3-credentials, key: S3_SECRET_KEY}}
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-credentials
+                  key: S3_SECRET_KEY
           resources:
-            requests: {cpu: 50m, memory: 128Mi}
-            limits: {cpu: 500m, memory: 256Mi}
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
