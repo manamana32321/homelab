@@ -8,6 +8,8 @@ metadata:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
+  # 끝난 Job 은 7일 뒤 삭제 (로그 확인용 유예)
+  ttlSecondsAfterFinished: 604800
   backoffLimit: 6
   template:
     spec:
