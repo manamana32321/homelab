@@ -19,9 +19,13 @@ loki:
         index:
           prefix: loki_index_
           period: 24h
-  distributor: {otlp_config: {default_resource_attributes_as_index_labels:
-            # these keys will be indexed
-            ['service.name', 'service.version', 'service.environment']}}
+  distributor:
+    otlp_config:
+      # these keys will be indexed
+      default_resource_attributes_as_index_labels:
+        - service.name
+        - service.version
+        - service.environment
 
 chunksCache:
   enabled: false
