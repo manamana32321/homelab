@@ -54,6 +54,7 @@ DNS 는 **공유기(`192.168.0.1`)를 가리킨다.** ISP 가 주는 DNS 서버 
 | 전원 버튼 | `logind/power-key.conf` → `/etc/systemd/logind.conf.d/`, `systemctl reload systemd-logind` | 2026-10-22 | 2026-10-22 |
 | NIC EEE | `udev/70-eee-off.rules` → `/etc/udev/rules.d/`, `udevadm control --reload` | 2026-10-22 | 2026-10-22 |
 | journald 상한 | `journald/size.conf` → `/etc/systemd/journald.conf.d/`, `systemctl restart systemd-journald` | 2026-10-22 | 2026-10-22 |
+| 이미지 GC 기준 | `kubelet/10-image-gc.conf` → `/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/`, `systemctl restart k3s` (j2 는 `k3s-agent`) | 2026-12-31 | 2026-12-31 |
 
 ## 키오스크 공통 (GNOME)
 
