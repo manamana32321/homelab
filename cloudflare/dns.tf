@@ -122,16 +122,6 @@ resource "cloudflare_dns_record" "auth" {
   ttl     = 1
 }
 
-resource "cloudflare_dns_record" "hermes" {
-  zone_id = cloudflare_zone.main.id
-  name    = "hermes"
-  type    = "CNAME"
-  content = "origin.${var.zone_name}"
-  proxied = true
-  comment = "Hermes Agent admin dashboard (Authentik forward-auth)"
-  ttl     = 1
-}
-
 resource "cloudflare_dns_record" "minecraft" {
   zone_id = cloudflare_zone.main.id
   name    = "mc"
