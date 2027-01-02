@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: learningx
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: learningx-site
+    files:
+      - site/font-0.woff2
+      - site/font-1.woff2
+      - site/font-10.woff2
+      - site/font-2.woff2
+      - site/font-3.woff2
+      - site/font-4.woff2
+      - site/font-5.woff2
+      - site/font-6.woff2
+      - site/font-7.woff2
+      - site/font-8.woff2
+      - site/font-9.woff2
+      - site/icon.png
+      - site/index.html
+      - site/setup-1-account-menu.png
+      - site/setup-2-approved-integrations.png
+      - site/setup-3-new-token-button.png
+      - site/setup-4-create-token-form.png
+      - site/setup-5-token-copy.png
+      - site/style.css
