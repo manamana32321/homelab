@@ -157,6 +157,8 @@ Coral Dev Board, Mendel 5.2 (Debian 10), Wi-Fi `192.168.0.44`. Weston 5.0 위 Xw
 
 **2026-11-17 키오스크 중지** — [raspi-1](#키오스크-raspi-1) 로 이전. 기기·SSH·관측성은 유지. `kiosk-screen.timer` `kiosk-screen.service` `coral-kiosk.service` `weston.service` disabled. 재가동: `sudo systemctl enable --now weston.service coral-kiosk.service kiosk-screen.service kiosk-screen.timer` + AlertmanagerConfig `discord` 야간 mute 복원 (git 이력 #436) + `systemd-watchdog.conf` 를 `RuntimeWatchdogSec=0` 으로 (#438).
 
+**k3s 노드로 쓰지 말 것** — 2027-01-02 워커로 시험한 뒤 제거 ([#527](https://github.com/manamana32321/homelab/pull/527)). 이유는 raspi-1 은퇴 때와 같다 ([#349](https://github.com/manamana32321/homelab/issues/349)): 가용성에 보탬이 없고 arm64 예외 처리만 는다. 커널 모듈 빌드 절차는 #527 에 있다.
+
 `kiosk-screen auto` 가 1분마다 판단한다. 재실 판정은 j2 와 같다 (`/run/kiosk-phone-seen`).
 
 | 시간 | 재실 | 상태 |
@@ -251,68 +253,6 @@ raspi-1 `/etc/lifehub-kiosk/env` · Coral `/etc/coral-kiosk/env` = `KIOSK_URL=ht
 | 함정 | 증상 | 대응 |
 | --- | --- | --- |
 | `DynamicUser=yes` | systemd 수집기 `couldn't get dbus connection: ... broken pipe` | sysusers 고정 사용자 |
-
-## k3s agent (mocha-snail)
-
-Coral Dev Board 를 클러스터 워커로 붙인 실험 노드. 커널 `4.14.98-imx` 에 빠진 netfilter 모듈 8개를 따로 빌드해 넣었다 (커널 이미지·기존 모듈은 그대로). taint 로 일반 워크로드를 막는다.
-
-| 레포 `nodes/k3s/mocha-snail/` | 노드 경로 | 반영 |
-| --- | --- | --- |
-| `config.yaml` | `/etc/rancher/k3s/config.yaml` (600) | `systemctl restart k3s-agent`. taint·label 은 최초 등록 때만 적용, 이후는 `kubectl taint`·`kubectl label` |
-| `build-modules.sh` | 보드에서 직접 실행 | 아래 "커널 모듈" |
-| `modules-load.conf` | `/etc/modules-load.d/k3s.conf` | 재부팅 또는 `systemctl restart systemd-modules-load` |
-
-| 레포 밖 | 위치 | 생성 |
-| --- | --- | --- |
-| k3s v1.36.5+k3s1 | `/usr/local/bin/k3s`, `k3s-agent.service` | 아래 |
-| 커널 모듈 8개 | `/lib/modules/4.14.98-imx/extra-k3s/*.ko` | 아래 "커널 모듈" |
-| 등록 토큰 | `/etc/rancher/k3s/token` (600) | 아래. 등록 후에는 만료돼도 재시작 가능 (노드 인증서 사용) |
-
-```bash
-scp nodes/k3s/mocha-snail/config.yaml coral:/tmp/
-ssh coral 'sudo install -d -m700 /etc/rancher/k3s && sudo install -m600 /tmp/config.yaml /etc/rancher/k3s/config.yaml'
-ssh json@192.168.0.27 'sudo k3s token create --ttl 1h' | ssh coral 'sudo sh -c "umask 077; cat > /etc/rancher/k3s/token"'
-ssh coral 'curl -sfL https://get.k3s.io | sudo INSTALL_K3S_VERSION=v1.36.5+k3s1 INSTALL_K3S_EXEC=agent sh -'
-```
-
-제거: `ssh coral sudo k3s-agent-uninstall.sh` → `kubectl delete node mocha-snail`
-
-### 커널 모듈
-
-소스: `coral.googlesource.com/linux-imx` 커밋 `1673c7820ed6` (패키지 `12-2` 빌드 시점의 마지막 커밋).
-
-```bash
-scp nodes/k3s/mocha-snail/build-modules.sh nodes/k3s/mocha-snail/modules-load.conf coral:/tmp/
-ssh coral 'sudo apt-get install -y bc && sh /tmp/build-modules.sh'
-ssh coral 'cd /var/tmp/k3s-modules/out && for m in $(cat /tmp/modules-load.conf); do sudo insmod ./$m.ko || break; done; sudo dmesg | tail'
-```
-
-Service·DNS 가 되고 `dmesg` 에 오류가 없으면 부팅 때 자동으로 올린다:
-
-```bash
-ssh coral 'K=/lib/modules/4.14.98-imx/extra-k3s; sudo install -d $K && sudo install -m644 /var/tmp/k3s-modules/out/*.ko $K/ && sudo depmod 4.14.98-imx && sudo install -m644 /tmp/modules-load.conf /etc/modules-load.d/k3s.conf && rm -rf /var/tmp/k3s-modules'
-```
-
-되돌리기: `/etc/modules-load.d/k3s.conf` 와 `extra-k3s/` 삭제 → `sudo depmod 4.14.98-imx` → 재부팅
-
-| 동작 (2027-01-02 확인) | 결과 |
-| --- | --- |
-| 파드 실행, `kubectl logs`·`exec`, 지표 수집 | 됨 |
-| 파드 → 다른 노드 파드 IP, 인터넷 IP | 됨 |
-| 파드·호스트 → Service 주소 (`10.43.0.0/16`), 클러스터 DNS | 됨 |
-| NetworkPolicy 차단·허용 (들어오는·나가는 방향) | 됨 |
-| 재부팅 후 모듈·노드·파드 자동 복귀 | 됨 (명령부터 Ready 까지 약 3분) |
-
-| 함정 | 증상 | 대응 |
-| --- | --- | --- |
-| cgroup v1 | kubelet 1.35+ 는 기본값으로 기동 거부 | `fail-cgroupv1=false` |
-| `xt_statistic` 없음 | kube-proxy `Extension statistic revision 0 not supported` → `iptables-restore` 전체 실패, 30초마다 재시도 | 위 커널 모듈 |
-| IPVS 로 우회 | `CONFIG_IP_VS_NFCT` 없음. kube-proxy 가 필수로 쓰는 `net/ipv4/vs/conntrack` 이 없어 불가 (소스 확인, 미실행) | 쓰지 말 것 |
-| `ip_set` 세부 타입 없음 | 네트워크 정책 `set type not supported` | 위 커널 모듈 |
-| 커널이 모듈 호환을 검사 안 함 | `MODVERSIONS`·`MODULE_SIG` 꺼짐 → 소스가 달라도 올라가고 커널이 죽을 수 있음 | 위 커밋만 쓰고 손으로 `insmod` 먼저 |
-| kube-proxy 로그 `Extension DNAT is not supported` | 경고만 반복, Service 는 정상 | 무시 |
-| 부팅 직후 agent 재시작 반복 | `wlan0` 에 IP 가 붙기 전이라 flannel 종료 (`no IPv4 address`). 2027-01-02 에 9회, 약 1분 | 무선이 붙으면 스스로 복구 |
-| 자동 업그레이드 | SUC `k3s-agent` Plan 이 이 노드도 대상으로 잡음 | label `plan.upgrade.cattle.io/k3s-agent=disabled`. 버전은 수동으로 맞춤 |
 
 ## 온습도 수신 (raspi-1)
 
