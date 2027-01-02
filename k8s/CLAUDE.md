@@ -57,7 +57,7 @@ spec:
         reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "automation"
 ```
 
-복수 ns: `"automation,morton-prod"` 콤마 구분.
+복수 ns: `"automation,observability"` 콤마 구분.
 
 ### Consumer 측 사용
 
