@@ -297,6 +297,6 @@ icacls C:\ProgramData\GrafanaLabs\Alloy\remote-write-password.txt /inheritance:r
 | --- | --- | --- |
 | 메트릭 | `https://remote-write.json-server.win/api/v1/metrics/write` | `k8s/observability/alloy-gateway/` `remote-write-*.yaml`, `values.yaml` `yongsu_desktop` |
 | 알림 | `DesktopUnknownGPULoad` `DesktopUnknownCPULoad` `DesktopSustainedLoad` `DesktopNoData` `DesktopMetricsIncomplete` `DesktopSeriesFlood` | `alert-rules.yaml` `yongsu-desktop` |
-| 화면 | Grafana `Node Exporter Full` → Job `windows` → 맨 아래 `Windows` 줄 | `grafana/panels/windows.json` |
+| 화면 | [Windows PC (yongsu-desktop)](https://grafana.json-server.win/d/yongsu-desktop) | `k8s/observability/grafana/dashboards/yongsu-desktop.json` |
 
 전송 차단: `remote-write-ingress.yaml` 삭제. 비밀번호 교체: `htpasswd -niB yongsu-desktop` 출력을 `remote-write-users` 의 `users` 키로 봉인.

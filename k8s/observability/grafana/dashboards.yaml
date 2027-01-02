@@ -12,3 +12,17 @@ spec:
   configMapRef:
     name: grafana-dashboards
     key: amang-api-endpoints.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: yongsu-desktop
+spec:
+  instanceSelector:
+    matchLabels:
+      grafana: grafana
+  folderUID: bfipmlvctzu2od # Infrastructure (grafana/dashboards.tf)
+  resyncPeriod: 5m
+  configMapRef:
+    name: grafana-dashboards
+    key: yongsu-desktop.json

@@ -16,5 +16,6 @@ configMapGenerator:
   - name: grafana-dashboards
     files:
       - dashboards/amang-api-endpoints.json
+      - dashboards/yongsu-desktop.json
     options:
       disableNameSuffixHash: true
