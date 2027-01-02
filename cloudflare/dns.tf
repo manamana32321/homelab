@@ -367,15 +367,15 @@ resource "cloudflare_dns_record" "gbrain" {
   ttl     = 1
 }
 
-# LearningX MCP 소개 페이지 — essentia-edu/learningx 의 GitHub Pages.
+# LearningX MCP 소개 페이지 — manamana32321/learningx 의 GitHub Pages.
 # proxied=true: 브라우저 쪽 인증서는 Cloudflare 가 맡아 전환 중에도 HTTPS 가 안 끊긴다.
 resource "cloudflare_dns_record" "learningx" {
   zone_id = cloudflare_zone.main.id
   name    = "learningx"
   type    = "CNAME"
-  content = "essentia-edu.github.io"
+  content = "manamana32321.github.io"
   proxied = true
-  comment = "LearningX MCP landing (GitHub Pages: essentia-edu/learningx)"
+  comment = "LearningX MCP landing (GitHub Pages: manamana32321/learningx)"
   ttl     = 1
 }
 
