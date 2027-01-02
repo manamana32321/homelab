@@ -11,7 +11,7 @@
 
 checks:
   exclude:
-    # 19 violations across loop/health-hub/gbrain-mcp/essentia/brain-agent.
+    # 19 violations across loop/health-hub/gbrain-mcp/brain-agent.
     # Tracked in #169 — requires per-app securityContext audit (some
     # workloads like postgres need specific UIDs).
     - run-as-non-root

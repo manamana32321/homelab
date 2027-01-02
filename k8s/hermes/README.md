@@ -132,7 +132,7 @@ kubelet probe 가 NetworkPolicy 에 막히면 파드가 CrashLoop 에 빠지므�
 쓰기 대상 ns: `immich` `seafile` `minecraft` `nightscout`
 `gbrain` `hermes` `health-hub` `observability`.
 **제외**: `kube-system` `argocd` `cert-manager` `authentik` `longhorn-system`
-`sealed-secrets` `amang-*` `essentia`.
+`sealed-secrets` `amang-*`.
 
 ## gbrain MCP
 
