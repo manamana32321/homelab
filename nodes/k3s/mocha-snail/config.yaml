@@ -1,0 +1,13 @@
+server: https://192.168.0.27:6443
+token-file: /etc/rancher/k3s/token
+node-name: mocha-snail
+node-ip: 192.168.0.44
+flannel-iface: wlan0
+prefer-bundled-bin: true
+node-taint:
+  - node.json-server.win/device=coral:NoSchedule
+node-label:
+  - node.json-server.win/device=coral
+  - plan.upgrade.cattle.io/k3s-agent=disabled
+kubelet-arg:
+  - fail-cgroupv1=false

@@ -427,6 +427,7 @@ nodeSelector:
   - Samsung HDD 건강 주의 (Pending_Sector 2, 2026-12 교체 예정)
 - **json-server-2**: 6C/6T, 16GB, SSD 119GB. GPU 없음
 - **raspi-1**: RPi 4B 8GB, SD카드. PV 배치 최후
+- **mocha-snail**: Coral Dev Board (arm64, 4GB), 실험용. taint `node.json-server.win/device=coral:NoSchedule`. Service·DNS 는 따로 빌드한 커널 모듈로 동작 → [nodes/README.md](../nodes/README.md#k3s-agent-mocha-snail)
 
 ---
 
