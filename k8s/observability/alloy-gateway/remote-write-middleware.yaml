@@ -1,0 +1,32 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: remote-write-auth
+  namespace: observability
+spec:
+  basicAuth:
+    secret: remote-write-users
+    removeHeader: true
+---
+# 인증을 통과한 요청만 센다. 평소 전송량은 1분에 2~3건
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: remote-write-rate-limit
+  namespace: observability
+spec:
+  rateLimit:
+    average: 20
+    period: 1m
+    burst: 20
+    sourceCriterion:
+      requestHost: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: remote-write-body-limit
+  namespace: observability
+spec:
+  buffering:
+    maxRequestBodyBytes: 262144

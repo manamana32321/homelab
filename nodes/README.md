@@ -275,3 +275,27 @@ Raspberry Pi 4B, Ubuntu 24.04, Wi-Fi `192.168.0.25` (5GHz `5G`). 샤오미 LYWSD
 | 화면 | Coral 키오스크 lifehub `/kiosk` 온습도 칸·24시간 그래프 | lifehub `apps/api/src/climate/` |
 
 센서 추가: `/etc/bthome-exporter/sensors` 에 줄 추가 → `systemctl restart bthome-exporter`.
+
+## Windows PC (yongsu-desktop)
+
+클러스터 밖 개인 PC. Grafana Alloy v1.23.0 이 지표를 인터넷으로 밀어 넣는다. 해킹됐을 수 있는 기기로 취급한다.
+
+| 레포 `nodes/windows/yongsu-desktop/` | PC 경로 | 반영 |
+| --- | --- | --- |
+| `config.alloy` | `C:\Program Files\GrafanaLabs\Alloy\config.alloy` | `Restart-Service Alloy` |
+
+| 레포 밖 | 위치 | 생성 |
+| --- | --- | --- |
+| 전송 비밀번호 (PC) | `C:\ProgramData\GrafanaLabs\Alloy\remote-write-password.txt` | 원본 복사 후 아래 `icacls` |
+| 전송 비밀번호 (원본) | WSL `~/.local/share/homelab-secrets/yongsu-desktop-remote-write-password.txt` | `openssl rand -hex 32` |
+
+```powershell
+icacls C:\ProgramData\GrafanaLabs\Alloy\remote-write-password.txt /inheritance:r /grant:r "*S-1-5-18:R" "*S-1-5-32-544:F"
+```
+
+| 신호 | 경로 | 클러스터 쪽 |
+| --- | --- | --- |
+| 메트릭 | `https://remote-write.json-server.win/api/v1/metrics/write` | `k8s/observability/alloy-gateway/` `remote-write-*.yaml`, `values.yaml` `yongsu_desktop` |
+| 알림 | `DesktopUnknownGPULoad` `DesktopUnknownCPULoad` `DesktopSustainedLoad` `DesktopNoData` `DesktopMetricsIncomplete` `DesktopSeriesFlood` | `alert-rules.yaml` `yongsu-desktop` |
+
+전송 차단: `remote-write-ingress.yaml` 삭제. 비밀번호 교체: `htpasswd -niB yongsu-desktop` 출력을 `remote-write-users` 의 `users` 키로 봉인.

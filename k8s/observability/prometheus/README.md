@@ -28,4 +28,4 @@ Grafana is not only for prometheus but also for other data sources, including Lo
 | Receiver | Path | Sender |
 | --- | --- | --- |
 | OTLP | `/api/v1/otlp` | `alloy-gateway` (app OTLP metrics) |
-| Remote write | `/api/v1/write` | `alloy-gateway` (blackbox probes) |
+| Remote write | `/api/v1/write` | `alloy-gateway` (blackbox probes, `yongsu-desktop` push) |
