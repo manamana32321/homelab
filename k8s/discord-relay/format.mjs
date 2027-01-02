@@ -4,65 +4,10 @@ function escapeMd(s) {
   return String(s).replace(/([\\`*_~|>])/g, '\\$1');
 }
 
-function formatDate(iso, tz) {
-  return new Date(iso).toLocaleString('ko-KR', {
-    timeZone: tz,
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function formatDayHeader(iso, tz) {
-  return new Date(iso).toLocaleDateString('ko-KR', {
-    timeZone: tz,
-    weekday: 'short',
-    month: 'long',
-    day: 'numeric',
-  });
-}
-
 // 링크는 <url> 로 감싸 임베드 미리보기를 막는다 (텔레그램의
 // disable_web_page_preview 와 같은 효과).
 function link(url) {
   return url ? ` [↗](<${url}>)` : '';
-}
-
-export function formatDigest(p) {
-  const lines = [];
-  lines.push(`**🌅 ${escapeMd(formatDayHeader(p.generatedAt, p.timezone))}**`);
-  lines.push('');
-
-  const { deadlines, newActivity, suppressed } = p.sections;
-
-  if (deadlines.length > 0) {
-    lines.push(`**📌 마감 임박 (${deadlines.length})**`);
-    for (const d of deadlines) {
-      const due = escapeMd(formatDate(d.dueAt, p.timezone));
-      lines.push(`• ${due} *${escapeMd(d.course)}* — ${escapeMd(d.title)}${link(d.deeplink)}`);
-    }
-    lines.push('');
-  }
-
-  if (newActivity.length > 0) {
-    lines.push(`**📢 새 알림 (${newActivity.length})**`);
-    for (const a of newActivity) {
-      const courseStr = a.course ? `*${escapeMd(a.course)}* — ` : '';
-      lines.push(`• \`${escapeMd(a.category)}\` ${courseStr}${escapeMd(a.title)}${link(a.deeplink)}`);
-    }
-    lines.push('');
-  }
-
-  if (suppressed.count > 0) {
-    lines.push(`*🔇 LearningX 알림 ${suppressed.count}개 무시 (off 카테고리)*`);
-  }
-
-  if (deadlines.length === 0 && newActivity.length === 0 && suppressed.count === 0) {
-    lines.push('*오늘 새 알림 없음.*');
-  }
-
-  return lines.join('\n');
 }
 
 // 2000자를 넘으면 줄 단위로 나눈다. 한 줄이 그 자체로 상한을 넘으면 잘라낸다.

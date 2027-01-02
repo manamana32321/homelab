@@ -1,15 +1,14 @@
 #!/usr/bin/env node
-// Tiny webhook → Discord relay. Receives typed payloads (essentia daily_digest,
-// lifehub_weekly) at POST /notify, formats them as Discord markdown, and
-// forwards to a Discord channel webhook. Single-purpose, no framework, no deps beyond Node 22's
+// Tiny webhook → Discord relay. Receives typed payloads (lifehub_weekly) at
+// POST /notify, formats them as Discord markdown, and forwards to a Discord
+// channel webhook. Single-purpose, no framework, no deps beyond Node 22's
 // built-in http + fetch.
 
 import http from 'node:http';
 import { weeklyChartSvg, svgToPng } from './chart.mjs';
-import { chunk, formatDigest, formatLifehubWeekly } from './format.mjs';
+import { chunk, formatLifehubWeekly } from './format.mjs';
 
 const FORMATS = {
-  daily_digest: { username: 'Essentia', format: formatDigest },
   lifehub_weekly: { username: 'lifehub', format: formatLifehubWeekly },
 };
 

@@ -29,8 +29,8 @@
 1. **누가 발행/생성하는가?** → 그 ns가 owner
    - `health-hub-api-token` → health-hub backend → `health-hub` ns
    - `alertmanager-discord` → 알림 시스템 → `observability` ns
-2. **외부 서비스 토큰** (Canvas, Google OAuth 등) → 그 외부 서비스를 wrap하는 cluster 워크로드 ns
-   - 예: Canvas 토큰 → essentia ns
+2. **외부 서비스 토큰** (Google OAuth 등) → 그 외부 서비스를 wrap하는 cluster 워크로드 ns
+   - 예: Discord webhook → `discord-relay` ns
 3. **진짜 cross-domain** (LLM 키 등) → consumer hub ns (예: `automation`)
 4. **앱 자체가 발행**하는 secret → 자기 ns
 
@@ -373,13 +373,13 @@ annotation: `argocd-image-updater.argoproj.io/write-back-method: argocd`
 3. ArgoCD API 호출로 Application CR 수정 (override 추가)
 4. ArgoCD가 spec 변경 감지 → sync → rollout
 
-**ArgoCD Application annotation 예시** (essentia):
+**ArgoCD Application annotation 예시** (gbrain-mcp):
 ```yaml
 metadata:
   annotations:
-    argocd-image-updater.argoproj.io/image-list: "api=ghcr.io/essentia-edu/api:latest, web=ghcr.io/essentia-edu/web:latest"
-    argocd-image-updater.argoproj.io/api.update-strategy: digest
-    argocd-image-updater.argoproj.io/api.pull-secret: "pullsecret:essentia/ghcr-essentia"
+    argocd-image-updater.argoproj.io/image-list: app=ghcr.io/manamana32321/gbrain-mcp:latest
+    argocd-image-updater.argoproj.io/app.update-strategy: digest
+    argocd-image-updater.argoproj.io/app.pull-secret: "pullsecret:<ns>/<secret>"  # private 이미지일 때만
     argocd-image-updater.argoproj.io/write-back-method: argocd  # ← 명시 필수
 ```
 
@@ -466,7 +466,7 @@ metadata:
 k8s/argocd/applications/
 ├── infra/         # cert-manager, external-secrets, reflector, sealed-secrets, ingress 등
 ├── observability/ # prometheus, grafana, loki, tempo, alertmanager
-└── apps/          # 실제 워크로드 (brain-agent, health-hub, essentia, ...)
+└── apps/          # 실제 워크로드 (brain-agent, health-hub, ...)
 ```
 
 신규 Application은 카테고리 맞춰 배치. `apps` app-of-apps가 자동 sync.

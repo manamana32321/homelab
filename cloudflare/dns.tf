@@ -315,47 +315,6 @@ resource "cloudflare_dns_record" "gymcall" {
   ttl     = 1
 }
 
-# Essentia project (rebranded from Saemate, 2026-04-19)
-resource "cloudflare_dns_record" "essentia" {
-  zone_id = cloudflare_zone.main.id
-  name    = "essentia"
-  type    = "CNAME"
-  content = "origin.${var.zone_name}"
-  proxied = true
-  comment = "Essentia frontend"
-  ttl     = 1
-}
-
-resource "cloudflare_dns_record" "essentia_api" {
-  zone_id = cloudflare_zone.main.id
-  name    = "api.essentia"
-  type    = "CNAME"
-  content = "origin.${var.zone_name}"
-  proxied = false
-  comment = "Essentia API (proxied=false for 2-level subdomain TLS)"
-  ttl     = 1
-}
-
-resource "cloudflare_dns_record" "essentia_s3" {
-  zone_id = cloudflare_zone.main.id
-  name    = "s3.essentia"
-  type    = "CNAME"
-  content = "origin.${var.zone_name}"
-  proxied = false
-  comment = "Essentia MinIO S3 (proxied=false for cert-manager)"
-  ttl     = 1
-}
-
-resource "cloudflare_dns_record" "essentia_minio" {
-  zone_id = cloudflare_zone.main.id
-  name    = "minio.essentia"
-  type    = "CNAME"
-  content = "origin.${var.zone_name}"
-  proxied = false
-  comment = "Essentia MinIO Console (proxied=false for cert-manager)"
-  ttl     = 1
-}
-
 # gbrain MCP (HTTP MCP server for Claude custom connector)
 resource "cloudflare_dns_record" "gbrain" {
   zone_id = cloudflare_zone.main.id
@@ -367,16 +326,14 @@ resource "cloudflare_dns_record" "gbrain" {
   ttl     = 1
 }
 
-# LearningX MCP 마케팅 landing. Cloudflare Pages 정적 사이트에서 essentia-web
-# ingress로 이전 (essentia-edu/essentia#83). apps/web의 (marketing)/learningx
-# route를 host-based rewrite로 서빙 — essentia-web ingress가 이 host를 받는다.
+# LearningX MCP 소개 페이지 (k8s/learningx 정적 사이트)
 resource "cloudflare_dns_record" "learningx" {
   zone_id = cloudflare_zone.main.id
   name    = "learningx"
   type    = "CNAME"
   content = "origin.${var.zone_name}"
   proxied = true
-  comment = "LearningX MCP landing — essentia-web ingress (Next host rewrite)"
+  comment = "LearningX MCP landing (k8s/learningx)"
   ttl     = 1
 }
 
