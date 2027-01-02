@@ -31,7 +31,7 @@ spec:
                 - |
                   set -eo pipefail
                   rm -rf /tmp/brain
-                  git clone --depth 1 \
+                  git clone \
                     "https://x-access-token:${GH_PAT}@github.com/manamana32321/brain.git" \
                     /tmp/brain
                   gbrain sync --repo /tmp/brain --no-embed 2>&1 | tee /tmp/sync.log
