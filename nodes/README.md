@@ -252,6 +252,43 @@ raspi-1 `/etc/lifehub-kiosk/env` · Coral `/etc/coral-kiosk/env` = `KIOSK_URL=ht
 | --- | --- | --- |
 | `DynamicUser=yes` | systemd 수집기 `couldn't get dbus connection: ... broken pipe` | sysusers 고정 사용자 |
 
+## k3s agent (mocha-snail)
+
+Coral Dev Board 를 클러스터 워커로 붙인 실험 노드. 커널 `4.14.98-imx` 에 필요한 기능이 빠져 있어 **Service 주소와 클러스터 DNS 를 쓸 수 없다.** taint 로 일반 워크로드를 막는다.
+
+| 레포 `nodes/k3s/mocha-snail/` | 노드 경로 | 반영 |
+| --- | --- | --- |
+| `config.yaml` | `/etc/rancher/k3s/config.yaml` (600) | `systemctl restart k3s-agent`. taint·label 은 최초 등록 때만 적용, 이후는 `kubectl taint`·`kubectl label` |
+
+| 레포 밖 | 위치 | 생성 |
+| --- | --- | --- |
+| k3s v1.36.5+k3s1 | `/usr/local/bin/k3s`, `k3s-agent.service` | 아래 |
+| 등록 토큰 | `/etc/rancher/k3s/token` (600) | 아래. 등록 후에는 만료돼도 재시작 가능 (노드 인증서 사용) |
+
+```bash
+scp nodes/k3s/mocha-snail/config.yaml coral:/tmp/
+ssh coral 'sudo install -d -m700 /etc/rancher/k3s && sudo install -m600 /tmp/config.yaml /etc/rancher/k3s/config.yaml'
+ssh json@192.168.0.27 'sudo k3s token create --ttl 1h' | ssh coral 'sudo sh -c "umask 077; cat > /etc/rancher/k3s/token"'
+ssh coral 'curl -sfL https://get.k3s.io | sudo INSTALL_K3S_VERSION=v1.36.5+k3s1 INSTALL_K3S_EXEC=agent sh -'
+```
+
+제거: `ssh coral sudo k3s-agent-uninstall.sh` → `kubectl delete node mocha-snail`
+
+| 동작 (2027-01-02 확인) | 결과 |
+| --- | --- |
+| 파드 실행, `kubectl logs`·`exec`, 지표 수집 | 됨 |
+| 파드 → 다른 노드 파드 IP, 인터넷 IP | 됨 |
+| 파드·호스트 → Service 주소 (`10.43.0.0/16`), 클러스터 DNS | 안 됨 |
+| NetworkPolicy | 적용 안 됨 |
+
+| 함정 | 증상 | 대응 |
+| --- | --- | --- |
+| cgroup v1 | kubelet 1.35+ 는 기본값으로 기동 거부 | `fail-cgroupv1=false` |
+| `xt_statistic` 없음 | kube-proxy `Extension statistic revision 0 not supported` → `iptables-restore` 전체 실패, 30초마다 재시도 | 커널 모듈 추가 빌드 필요 (미착수) |
+| IPVS 로 우회 | `CONFIG_IP_VS_NFCT` 없음. kube-proxy 가 필수로 쓰는 `net/ipv4/vs/conntrack` 이 없어 불가 (소스 확인, 미실행) | 쓰지 말 것 |
+| `ip_set` 세부 타입 없음 | 네트워크 정책 `set type not supported` | 커널 모듈 추가 빌드 필요 (미착수) |
+| 자동 업그레이드 | SUC `k3s-agent` Plan 이 이 노드도 대상으로 잡음 | label `plan.upgrade.cattle.io/k3s-agent=disabled`. 버전은 수동으로 맞춤 |
+
 ## 온습도 수신 (raspi-1)
 
 Raspberry Pi 4B, Ubuntu 24.04, Wi-Fi `192.168.0.25` (5GHz `5G`). 샤오미 LYWSD03MMC(pvvx 펌웨어, BTHome v2 비암호화) 광고를 받아 `:9265/metrics` 로 내보낸다.
