@@ -20,6 +20,10 @@ alloy:
       port: 5515
       targetPort: 5515
       protocol: UDP
+    - name: remote-write
+      port: 9999
+      targetPort: 9999
+      protocol: TCP
   securityContext:
     runAsNonRoot: true
     runAsUser: 473
@@ -259,6 +263,43 @@ alloy:
       prometheus.remote_write "prometheus" {
         endpoint {
           url = "http://prometheus-kube-prometheus-prometheus.observability.svc.cluster.local:9090/api/v1/write"
+        }
+      }
+
+      prometheus.receive_http "yongsu_desktop" {
+        http {
+          listen_address = "0.0.0.0"
+          listen_port    = 9999
+        }
+        forward_to = [prometheus.relabel.yongsu_desktop.receiver]
+      }
+
+      // 보내는 PC 가 해킹됐을 수 있다. 다른 서버의 지표인 척하거나 알림 문구를 조작하지 못하게 여기서 거른다
+      prometheus.relabel "yongsu_desktop" {
+        forward_to = [prometheus.remote_write.prometheus.receiver]
+
+        rule {
+          source_labels = ["__name__"]
+          regex         = "up|windows_(cpu|memory|gpu|net|logical_disk|os|system|process)_[a-z_]+"
+          action        = "keep"
+        }
+        rule {
+          regex  = "__name__|core|mode|nic|volume|process|process_id|luid|phys|eng|engtype|name|product|version|build_number|revision"
+          action = "labelkeep"
+        }
+        rule {
+          source_labels = ["process"]
+          regex         = "[^\\pL\\pN]+|.{65,}|.*[^\\pL\\pN ._+()-].*"
+          target_label  = "process"
+          replacement   = "invalid-name"
+        }
+        rule {
+          target_label = "instance"
+          replacement  = "yongsu-desktop"
+        }
+        rule {
+          target_label = "job"
+          replacement  = "windows"
         }
       }
 

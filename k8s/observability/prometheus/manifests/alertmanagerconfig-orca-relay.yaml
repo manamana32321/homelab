@@ -19,6 +19,10 @@ spec:
       - name: alertname
         matchType: "!="
         value: InfoInhibitor
+      # 해킹됐을 수 있는 PC 가 보낸 프로세스 이름이 알림 본문에 들어간다. 관리자 봇에 넘기지 않는다
+      - name: instance
+        matchType: "!="
+        value: yongsu-desktop
     # 중계기는 받은 그대로 조사 자동화를 만들기만 한다 (자체 필터·중복 제거 없음).
     # 그래서 발송 횟수 조절은 전부 여기서 한다.
     # - groupBy: 경보 이름 + namespace 하나가 조사 한 건

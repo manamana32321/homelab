@@ -328,3 +328,107 @@ spec:
           annotations:
             summary: "🔥 실내 온도 급상승 — 화재 의심"
             description: "{{ $labels.sensor }} 10분 사이 {{ $value | printf \"%.1f\" }}°C 상승."
+
+    # 클러스터 밖 Windows PC (nodes/windows/yongsu-desktop). 몰래 도는 채굴 프로그램 감지용
+    - name: yongsu-desktop
+      rules:
+        # 새 게임이 걸리면 process 제외 목록(bf6)에 이름을 추가한다. GPU·CPU 두 룰 모두
+        - alert: DesktopUnknownGPULoad
+          expr: >-
+            sum by (instance, process) (
+              max by (instance, process_id) (
+                sum by (instance, process_id, luid, phys, eng) (
+                  rate(windows_gpu_engine_time_seconds{job="windows"}[10m])
+                )
+              )
+              * on (instance, process_id) group_right ()
+              group by (instance, process_id, process) (
+                windows_process_cpu_time_total{job="windows", process!~"(?i)bf6"}
+              )
+            ) > 0.4
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "게임이 아닌 프로그램이 GPU를 오래 사용"
+            description: "{{ $labels.instance }} {{ $labels.process }} GPU {{ $value | humanizePercentage }}, 30분 이상."
+
+        - alert: DesktopUnknownCPULoad
+          expr: >-
+            sum by (instance, process) (
+              rate(windows_process_cpu_time_total{job="windows", process!~"(?i)bf6|idle"}[10m])
+            )
+            / on (instance) group_left ()
+            count by (instance) (windows_cpu_time_total{job="windows", mode="idle"})
+            > 0.4
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "게임이 아닌 프로그램이 CPU를 오래 사용"
+            description: "{{ $labels.instance }} {{ $labels.process }} CPU {{ $value | humanizePercentage }}, 30분 이상."
+
+        # 게임 이름으로 위장하거나 여러 프로세스로 쪼갠 경우까지 잡는다. 그래서 이름을 보지 않는다
+        - alert: DesktopSustainedLoad
+          expr: >-
+            label_replace(
+              max by (instance) (
+                sum by (instance, luid, phys, eng) (
+                  rate(windows_gpu_engine_time_seconds{job="windows"}[30m])
+                )
+              ),
+              "resource", "GPU", "", ""
+            ) > 0.7
+            or
+            label_replace(
+              1 - avg by (instance) (
+                rate(windows_cpu_time_total{job="windows", mode="idle"}[30m])
+              ),
+              "resource", "CPU", "", ""
+            ) > 0.7
+          for: 6h
+          labels:
+            severity: warning
+          annotations:
+            summary: "PC 전체 부하가 6시간 넘게 높음"
+            description: "{{ $labels.instance }} {{ $labels.resource }} {{ $value | humanizePercentage }}."
+
+        # PC 를 끄는 것도 수신 없음이라 24시간으로 잡는다. 한 번도 받은 적이 없으면 울리지 않는다
+        - alert: DesktopNoData
+          expr: >-
+            group by (instance) (last_over_time(up{job="windows"}[14d]))
+            unless
+            group by (instance) (last_over_time(up{job="windows"}[24h]))
+          labels:
+            severity: warning
+          annotations:
+            summary: "PC 지표 수신 없음"
+            description: "{{ $labels.instance }} 지표가 24시간 동안 안 들어옴."
+
+        - alert: DesktopMetricsIncomplete
+          expr: >-
+            group by (instance) (up{job="windows"})
+            unless
+            (
+              group by (instance) (windows_gpu_engine_time_seconds{job="windows"})
+              and
+              group by (instance) (windows_process_cpu_time_total{job="windows"})
+              and
+              group by (instance) (windows_cpu_time_total{job="windows"})
+            )
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "PC 지표 일부 누락"
+            description: "{{ $labels.instance }} GPU·CPU·프로세스 지표 중 일부가 30분째 안 들어옴."
+
+        # 원격 수신에는 시계열 수 상한이 없다. 평소 1천~2천 개
+        - alert: DesktopSeriesFlood
+          expr: count by (instance) ({job="windows"}) > 5000
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "PC가 비정상적으로 많은 지표를 보냄"
+            description: "{{ $labels.instance }} 시계열 {{ $value }}개."

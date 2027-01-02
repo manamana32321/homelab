@@ -1,0 +1,69 @@
+logging {
+	level = "warn"
+}
+
+prometheus.exporter.windows "desktop" {
+	enabled_collectors = ["cpu", "memory", "gpu", "net", "logical_disk", "os", "system", "process"]
+
+	process {
+		exclude = "Idle|_Total"
+	}
+}
+
+discovery.relabel "desktop" {
+	targets = prometheus.exporter.windows.desktop.targets
+
+	rule {
+		target_label = "instance"
+		replacement  = "yongsu-desktop"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "windows"
+	}
+}
+
+prometheus.scrape "desktop" {
+	targets         = discovery.relabel.desktop.output
+	scrape_interval = "60s"
+	scrape_timeout  = "30s"
+	forward_to      = [prometheus.relabel.desktop.receiver]
+}
+
+prometheus.relabel "desktop" {
+	forward_to = [prometheus.remote_write.homelab.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|windows_(cpu_time_total|memory_(available_bytes|physical_total_bytes|committed_bytes|commit_limit)|gpu_(info|engine_time_seconds|adapter_memory_dedicated_bytes|dedicated_video_memory_size_bytes|process_memory_dedicated_bytes)|net_(bytes_received_total|bytes_sent_total|current_bandwidth_bytes)|logical_disk_(size_bytes|free_bytes|read_bytes_total|write_bytes_total)|os_info|system_(boot_time_timestamp|processes|threads|processor_queue_length)|process_(cpu_time_total|working_set_private_bytes))"
+		action        = "keep"
+	}
+	// 그래픽 작업 중 3D·연산 엔진만 남긴다 (복사·영상 디코딩 제외)
+	rule {
+		source_labels = ["__name__", "engtype"]
+		regex         = "windows_gpu_engine_time_seconds;(?i:.*(copy|video|security|legacy|overlay|ofa|jpeg|vr).*)"
+		action        = "drop"
+	}
+
+	rule {
+		regex  = "device_id"
+		action = "labeldrop"
+	}
+}
+
+prometheus.remote_write "homelab" {
+	endpoint {
+		url = "https://remote-write.json-server.win/api/v1/metrics/write"
+
+		basic_auth {
+			username      = "yongsu-desktop"
+			password_file = `C:\ProgramData\GrafanaLabs\Alloy\remote-write-password.txt`
+		}
+
+		queue_config {
+			max_shards           = 1
+			max_samples_per_send = 1000
+		}
+	}
+}

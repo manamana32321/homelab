@@ -189,6 +189,16 @@ resource "cloudflare_dns_record" "otel" {
 }
 
 
+resource "cloudflare_dns_record" "remote_write" {
+  zone_id = cloudflare_zone.main.id
+  name    = "remote-write"
+  type    = "CNAME"
+  content = "origin.${var.zone_name}"
+  proxied = true
+  comment = "yongsu-desktop metrics push (write-only, basic auth)"
+  ttl     = 1
+}
+
 resource "cloudflare_dns_record" "longhorn" {
   zone_id = cloudflare_zone.main.id
   name    = "longhorn"

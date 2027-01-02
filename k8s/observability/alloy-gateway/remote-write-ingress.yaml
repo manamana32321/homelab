@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: alloy-gateway-remote-write
+  namespace: observability
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-dns01
+    traefik.ingress.kubernetes.io/router.middlewares: observability-remote-write-auth@kubernetescrd,observability-remote-write-rate-limit@kubernetescrd,observability-remote-write-body-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: remote-write.json-server.win
+      http:
+        paths:
+          - path: /api/v1/metrics/write
+            pathType: Exact
+            backend:
+              service:
+                name: alloy-gateway
+                port:
+                  name: remote-write
+  tls:
+    - secretName: alloy-gateway-remote-write-tls
+      hosts:
+        - remote-write.json-server.win
